@@ -317,7 +317,7 @@ def convert(pc, vault, short, classic=False, template=None):
     for k, v in oc.items():
         if re.search(r"expertise", k, re.I) and isinstance(v, (str, list)):
             expert |= {str(x).replace("-", "_") for x in ([v] if isinstance(v, str) else v) if isinstance(x, str)}
-        if k.startswith(("race:", "background:")) and k.endswith("skill") and isinstance(v, (str, list)):
+        if k.startswith(("race:", "background:")) and re.search(r"[:-]skills?$", k) and isinstance(v, (str, list)):   # also background:feat:skills (Skilled)
             prof |= {str(x).replace("-", "_") for x in ([v] if isinstance(v, str) else v)}; _src([str(x).replace("-", "_") for x in ([v] if isinstance(v, str) else v)], f"a pick ({k})")
         if re.match(r"(?:race|background):replace-skill", k) and isinstance(v, (str, list)):   # a skill picked instead of one you already had (Sage's Arcana when you already have it)
             prof |= {str(x).replace("-", "_") for x in ([v] if isinstance(v, str) else v)}
@@ -462,7 +462,7 @@ def convert(pc, vault, short, classic=False, template=None):
     for t in bg.get("tool_proficiencies", []) or []:
         if isinstance(t, dict): tools += [str(x) for x in t.get("items", []) or []]
     for k, v in oc.items():
-        if re.match(r"background:tool", k) or re.match(r"(?:race|background):replace-tool", k) or (k.startswith("race:") and "tool" in k):
+        if re.match(r"background:(?:feat:)?tools?$", k) or re.match(r"(?:race|background):replace-tool", k) or (k.startswith("race:") and "tool" in k):
             tools += [name_from_slug(slug_of(str(x))) if "_" in str(x) else str(x).replace("-", " ").title().replace("'S", "'s") for x in (v if isinstance(v, list) else [v])]
     for cdat, pcc in classes:
         for lv, ch in (pcc.get("choices") or {}).items():

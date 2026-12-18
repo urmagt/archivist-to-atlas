@@ -198,7 +198,7 @@ async function convert(pc, vault, opts = {}) {
     }
   }
   for (const [k, v] of Object.entries(oc)) if (/expertise/i.test(k) && (typeof v === "string" || Array.isArray(v))) arr(v).forEach((x) => { if (typeof x === "string") expert.add(norm(x)); });
-  for (const [k, v] of Object.entries(oc)) if (/^(race|background):/.test(k) && k.endsWith("skill") && (typeof v === "string" || Array.isArray(v))) arr(v).forEach((x) => { prof.add(norm(x)); src([norm(x)], `a pick (${k})`); });
+  for (const [k, v] of Object.entries(oc)) if (/^(race|background):/.test(k) && /[:-]skills?$/.test(k) && (typeof v === "string" || Array.isArray(v))) arr(v).forEach((x) => { prof.add(norm(x)); src([norm(x)], `a pick (${k})`); });
   for (const [k, v] of Object.entries(oc)) if (/^(race|background):replace-skill/.test(k) && (typeof v === "string" || Array.isArray(v))) arr(v).forEach((x) => prof.add(norm(x))); // a skill picked instead of one you already had (Sage's Arcana when you already have it)
   for (const e of effects) if (e.kind === "proficiency" && e.proficiency_type === "skill") { prof.add(norm(e.value)); if (e.expertise) expert.add(norm(e.value)); }
   expert.forEach((x) => prof.add(x)); // expertise implies proficiency
@@ -301,7 +301,7 @@ async function convert(pc, vault, opts = {}) {
   if (wp.length || wfixed.length) out.weapon_proficiencies = [...wp.map(titleCase), ...wfixed].join(", ");
   const tools = []; for (const t of arr(bg.tool_proficiencies)) if (t && typeof t === "object") tools.push(...arr(t.items).map(String));
   const toolName = (x) => String(x).replace(/-/g, " ").replace(/\b\w/g, (ch) => ch.toUpperCase()).replace(/'S\b/g, "'s");
-  for (const [k, v] of Object.entries(oc)) if (/^background:tool/.test(k) || /^(race|background):replace-tool/.test(k) || (k.startsWith("race:") && k.includes("tool"))) for (const x of arr(v)) tools.push(String(x).includes("_") ? nameFromSlug(slugOf(String(x))) : toolName(x));
+  for (const [k, v] of Object.entries(oc)) if (/^background:(feat:)?tools?$/.test(k) || /^(race|background):replace-tool/.test(k) || (k.startsWith("race:") && k.includes("tool"))) for (const x of arr(v)) tools.push(String(x).includes("_") ? nameFromSlug(slugOf(String(x))) : toolName(x));
   for (const [c, p] of classes) for (const [lv, ch] of Object.entries(p.choices || {})) if (Number(lv) <= p.level && ch && typeof ch === "object")
     for (const [key, v] of Object.entries(ch)) if (/(^|-)tools?($|-)/.test(key) && (typeof v === "string" || Array.isArray(v))) tools.push(...arr(v).map(toolName));
   const toolsU = [...new Set(tools.map((t) => /^[a-z' -]+$/.test(t) ? t.replace(/-/g, " ").replace(/\b([a-z])/g, (x) => x.toUpperCase()).replace(/'S/g, "'s") : t))];
