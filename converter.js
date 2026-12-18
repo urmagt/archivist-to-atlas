@@ -424,7 +424,7 @@ async function convert(pc, vault, opts = {}) {
   // spells
   const spells = new Map();
   const add = (ref, prepared, always, name) => { let sl = slugOf(ref); if (!sl.includes("_spell_")) for (const k of spells.keys()) if (k.endsWith("_spell_" + sl) || k.endsWith("_spell_" + sl + "-es")) { sl = k; break; } const cur = spells.get(sl) || { prepared: false, always: false }; if (prepared) cur.prepared = true; if (always) cur.always = true; if (name) cur.name = name; spells.set(sl, cur); };
-  for (const s of arr((pc.spells || {}).known)) add(s.spell, s.prepared);
+  for (const s of arr((pc.spells || {}).known)) { if (typeof s === 'string') add(s); else if (s && s.spell) add(s.spell, s.prepared, s.always_prepared); }
   for (const [k, v] of Object.entries(oc)) if (/mi-cantrips|mi-level1|spell/.test(k) && !k.includes("list") && !k.includes("ability")) for (const x of arr(v)) add(x, true);
   for (const [c, p] of classes) for (const [lv, ch] of Object.entries(p.choices || {})) // spells picked through a feat taken in a class slot
     if (ch && typeof ch === "object" && Number(lv) <= p.level) for (const [k, v] of Object.entries(ch))

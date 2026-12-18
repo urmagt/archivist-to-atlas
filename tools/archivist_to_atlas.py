@@ -625,7 +625,8 @@ def convert(pc, vault, short, classic=False, template=None):
         if prepared: cur["prepared"] = True
         if always: cur["always"] = True
     for s in (pc.get("spells") or {}).get("known", []) or []:
-        add(s["spell"], prepared=s.get("prepared"))
+        if isinstance(s, str): add(s)   # bare slug entries are valid too
+        elif isinstance(s, dict) and s.get("spell"): add(s["spell"], prepared=s.get("prepared"), always=s.get("always_prepared"))
     for k, v in oc.items():
         if re.search(r"mi-cantrips|mi-level1|spell", k) and "list" not in k and "ability" not in k:
             for x in (v if isinstance(v, list) else [v]): add(x, prepared=True)
