@@ -711,6 +711,13 @@ def convert(pc, vault, short, classic=False, template=None):
         return {k: v for k, v in e.items() if v not in ("", None)}
     cant, tabs = [], {}
     prepared_counters = []
+    # a "known" caster casts every known spell, and a character whose leveled spells are all unticked was most likely never given the Prepare step: show them all
+    _known_caster = any(((c_.get("spellcasting") or {}).get("preparation") == "known") for c_, _p in classes if isinstance(c_, dict))
+    _lvl_sp = [x for x, y in spells.items() if int(info[x].get("level") or 0) > 0]
+    _none_prep = bool(_lvl_sp) and not any(spells[x]["prepared"] or spells[x]["always"] for x in _lvl_sp)
+    if _lvl_sp and (_known_caster or _none_prep):
+        for x in _lvl_sp: spells[x]["prepared"] = True
+        if _none_prep and not _known_caster: warn.append("none of the leveled spells is marked Prepared in Archivist; all of them were written to the sheet. Tick Prepare in Archivist to choose")
     for sl, s_ in spells.items():
         d = info[sl]; lv = d.get("level", None)
         if lv is None: continue

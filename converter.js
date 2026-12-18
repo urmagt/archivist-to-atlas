@@ -488,6 +488,15 @@ async function convert(pc, vault, opts = {}) {
     return e;
   };
   const cant = [], tabs = {}, book = {}, prepCounters = [], unresolved = [];
+  { // a "known" caster casts every known spell; leveled spells all unticked usually mean the Prepare step was never done: show them all
+    const knownCaster = classes.some(([c]) => c && c.spellcasting && c.spellcasting.preparation === "known");
+    const lvl = [...spells.keys()].filter((x) => Number((info.get(x) || {}).level || 0) > 0);
+    const nonePrep = lvl.length > 0 && !lvl.some((x) => spells.get(x).prepared || spells.get(x).always);
+    if (lvl.length && (knownCaster || nonePrep)) {
+      for (const x of lvl) spells.get(x).prepared = true;
+      if (nonePrep && !knownCaster) warn.push("none of the leveled spells is marked Prepared in Archivist; all of them were written to the sheet. Tick Prepare in Archivist to choose");
+    }
+  }
   for (const [sl, s] of spells) {
     const d = info.get(sl) || {};
     if (d.level == null) { unresolved.push(d.name || s.name || nameFromSlug(sl).replace(/^Srd 20\d\d /, "")); continue; }
