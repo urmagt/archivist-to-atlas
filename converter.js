@@ -279,6 +279,11 @@ async function convert(pc, vault, opts = {}) {
   for (const [k, v] of Object.entries(oc)) if (k.startsWith("background:languages") || /^(race|background):replace-language/.test(k) || (k.startsWith("race:") && k.includes("language"))) langs.push(...arr(v).map(titleCase));
   for (const [, p] of classes) for (const [lv, ch] of Object.entries(p.choices || {})) if (ch && typeof ch === "object" && Number(lv) <= p.level) // a language a feat lets you pick (Prodigy)
     for (const [k, v] of Object.entries(ch)) if (k.startsWith("feat:") && /language/.test(k) && (typeof v === "string" || Array.isArray(v))) langs.push(...arr(v).map((x) => titleCase(String(x).replace(/-/g, " "))));
+  for (const [c, p] of classes) { // a language a class feature lets you pick (Rogue's Thieves' Cant language), and Thieves' Cant itself
+    for (const [lv, ch] of Object.entries(p.choices || {})) if (ch && typeof ch === "object" && Number(lv) <= p.level && ["string", "object"].includes(typeof ch.languages) && ch.languages) langs.push(...arr(ch.languages).map((x) => titleCase(String(x).replace(/-/g, " "))));
+    for (const [lv, fl] of Object.entries(c.features_by_level || {})) if (/^\d+$/.test(lv) && Number(lv) <= p.level && arr(fl).some((f) => f && /thieves.?-?cant/i.test(String(f.id || "")))) langs.push("Thieves' Cant");
+  }
+  if (String(pc.edition) === "2024" && !langs.some((l) => l.toLowerCase() === "common")) langs.unshift("Common"); // 2024 rules: every character knows Common
   langs.push(...arr((((pc.overrides || {}).languages) || {}).add).map((x) => titleCase(String(x).replace(/-/g, " "))));
   out.languages = [...new Set(langs)].join(", ");
   const res = effects.filter((e) => e.kind === "resistance").map((e) => titleCase(e.damage_type));
@@ -325,7 +330,7 @@ async function convert(pc, vault, opts = {}) {
     const cols = (((c.table || {})[String(p.level)] || {}).columns) || {};
     for (const f of cf.slice(start)) {
       const seen = [];
-      for (const mm of f.desc.matchAll(/(?:in|of) the ([A-Z][A-Za-z' ]+?) column/g)) {
+      for (const mm of [...f.desc.matchAll(/(?:in|of) the ([A-Z][A-Za-z' ]+?) column/g), ...f.desc.matchAll(/columna ([A-ZÁÉÍÓÚÑ][\wÁÉÍÓÚÑáéíóúñ' ]*?) de la tabla/g)]) {
         const cn = mm[1].trim();
         if (seen.includes(cn) || ["Cantrips", "Prepared Spells", "Spells Known", "Invocations", "Spell Slots", "Slot Level"].includes(cn) || !(cn in cols)) continue;
         seen.push(cn);
@@ -636,6 +641,10 @@ async function convert(pc, vault, opts = {}) {
           for (const e of arr(ft.effects)) {
             if (!e || e.kind !== "damage-bonus" || !e.condition || e.applies_to === "spell") continue;
             let amount = String(e.amount || "").trim(); const mm = amount.match(/^column\('(.+?)'\)$/); if (mm) amount = String(cols[mm[1]] ?? "");
+            else if (/^\d+d\d+$/.test(amount)) { // a fixed 1d6 on a feature that scales by a class table column (also in translated notes)
+              const dsc = String(ft.description || ""), cands = [ft.name, ...[...dsc.matchAll(/(?:in|of) the ([A-Z][A-Za-z' ]+?) column/g)].map((m) => m[1]), ...[...dsc.matchAll(/columna ([A-ZÁÉÍÓÚÑ][\wÁÉÍÓÚÑáéíóúñ' ]*?) de la tabla/g)].map((m) => m[1])];
+              for (const cn of cands) if (/^\d+d\d+$/.test(String(cols[cn] ?? "").trim())) { amount = String(cols[cn]); break; }
+            }
             if (!/^\d+d\d+(\s*[+-]\s*\d+)?$/.test(amount)) continue;
             const at = Array.isArray(e.applies_to) ? e.applies_to.join(", ") : (e.applies_to ? String(e.applies_to) : "weapon"); const dt = String(e.damage_type || "");
             acts.push({ name: ft.name, damage: amount, type: dt.toLowerCase() === "weapon" ? "Weapon" : titleCase(dt), cost: "free", desc: `Once per turn (applies to ${at} attacks); ${e.condition}` });

@@ -437,6 +437,16 @@ def convert(pc, vault, short, classic=False, template=None):
                 for k_, v_ in ch_.items():
                     if str(k_).startswith("feat:") and re.search(r"language", k_) and isinstance(v_, (str, list)):
                         langs += [str(x).replace("-", " ").title() for x in ([v_] if isinstance(v_, str) else v_)]
+    for _c, pcc_ in classes:   # a language a class feature lets you pick (Rogue's Thieves' Cant language), and Thieves' Cant itself
+        for lv_, ch_ in (pcc_.get("choices") or {}).items():
+            if isinstance(ch_, dict) and int(lv_) <= pcc_["level"]:
+                for k_, v_ in ch_.items():
+                    if str(k_) == "languages" and isinstance(v_, (str, list)):
+                        langs += [str(x).replace("-", " ").title() for x in ([v_] if isinstance(v_, str) else v_)]
+        for lv_, fl_ in ((_c.get("features_by_level") or {}).items()):
+            if str(lv_).isdigit() and int(lv_) <= pcc_["level"] and any(isinstance(f_, dict) and re.search(r"thieves.?-?cant", str(f_.get("id") or ""), re.I) for f_ in (fl_ or [])):
+                langs.append("Thieves' Cant")
+    if str(pc.get("edition")) == "2024" and not any(l_.lower() == "common" for l_ in langs): langs.insert(0, "Common")   # 2024 rules: every character knows Common
     langs += [str(x).replace("-", " ").title() for x in (((pc.get("overrides") or {}).get("languages") or {}).get("add") or [])]
     out["languages"] = ", ".join(dict.fromkeys(langs))
     res = [e["damage_type"].title() for e in effects if e.get("kind") == "resistance"]
@@ -497,7 +507,7 @@ def convert(pc, vault, short, classic=False, template=None):
         cols_ = ((cdat.get("table") or {}).get(str(pcc["level"])) or {}).get("columns") or {}
         for f_ in cf[_start:]:
             seen_ = []
-            for cn in re.findall(r"(?:in|of) the ([A-Z][A-Za-z' ]+?) column", f_["desc"]):
+            for cn in re.findall(r"(?:in|of) the ([A-Z][A-Za-z' ]+?) column", f_["desc"]) + re.findall(r"columna ([A-ZÁÉÍÓÚÑ][\wÁÉÍÓÚÑáéíóúñ' ]*?) de la tabla", f_["desc"]):
                 cn = cn.strip()
                 if cn in seen_ or cn in ("Cantrips", "Prepared Spells", "Spells Known", "Invocations", "Spell Slots", "Slot Level") or cn not in cols_: continue
                 seen_.append(cn)
@@ -920,6 +930,10 @@ def convert(pc, vault, short, classic=False, template=None):
                         amt_ = str(e_.get("amount") or "")
                         mm_ = re.fullmatch(r"column\('(.+?)'\)", amt_.strip())
                         if mm_: amt_ = str(cols_.get(mm_.group(1), ""))
+                        elif re.fullmatch(r"\d+d\d+", amt_.strip()):   # a fixed 1d6 on a feature that scales by a class table column (also in translated notes)
+                            cands_ = [ft_["name"]] + re.findall(r"(?:in|of) the ([A-Z][A-Za-z' ]+?) column", str(ft_.get("description") or "")) + re.findall(r"columna ([A-ZÁÉÍÓÚÑ][\wÁÉÍÓÚÑáéíóúñ' ]*?) de la tabla", str(ft_.get("description") or ""))
+                            for cn_ in cands_:
+                                if re.fullmatch(r"\d+d\d+", str(cols_.get(cn_, "")).strip()): amt_ = str(cols_[cn_]); break
                         if not re.fullmatch(r"\d+d\d+(\s*[+-]\s*\d+)?", amt_.strip()): continue
                         at_ = e_.get("applies_to"); at_ = ", ".join(at_) if isinstance(at_, list) else (str(at_) if at_ else "weapon")
                         dt_ = str(e_.get("damage_type") or "")
